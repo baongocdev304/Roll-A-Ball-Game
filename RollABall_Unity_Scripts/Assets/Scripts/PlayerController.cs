@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 /// - Nhận tín hiệu bàn phím (WASD / Phím mũi tên) HOẶC Cần gạt cảm ứng ảo (Virtual Joystick) trên Web Điện thoại.
 /// - Xử lý tương tác xuyên qua (OnTriggerEnter) khi thu thập Tinh thể và Khiên bảo vệ.
 /// - Xử lý tương tác va chạm vật lý (OnCollisionEnter) khi đụng phải Chướng ngại vật.
+/// - Tích hợp hiệu ứng vệt sáng đuôi bóng (TrailRenderer) và vòng hào quang 3D khi bật Khiên.
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class PlayerController : MonoBehaviour
@@ -21,9 +22,11 @@ public class PlayerController : MonoBehaviour
     public bool isShieldActive = false;
     private float shieldTimer = 0f;
 
-    [Header("Màu sắc Trạng thái")]
-    public Color normalColor = new Color(0.0f, 0.85f, 0.75f); // Xanh ngọc
-    public Color shieldColor = new Color(0.15f, 0.55f, 1.0f); // Xanh dương sáng
+    [Header("Màu sắc & Hiệu ứng Trạng thái")]
+    public Color normalColor = new Color(0.0f, 0.88f, 0.78f); // Xanh ngọc Neon
+    public Color shieldColor = new Color(0.18f, 0.65f, 1.0f); // Xanh dương Điện quang
+    public Transform shieldAuraVisual;
+    public TrailRenderer playerTrail;
 
     private Rigidbody rb;
     private Renderer playerRenderer;
@@ -34,14 +37,20 @@ public class PlayerController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         playerRenderer = GetComponent<Renderer>();
+        if (playerTrail == null) playerTrail = GetComponent<TrailRenderer>();
         spawnPoint = transform.position;
+
+        if (shieldAuraVisual != null)
+        {
+            shieldAuraVisual.gameObject.SetActive(false);
+        }
 
         ApplyPlayerColor(normalColor);
     }
 
     void Update()
     {
-        if (GameManager.Instance != null && GameManager.Instance.isGameOver)
+        if (GameManager.Instance != null && (GameManager.Instance.isGameOver || GameManager.Instance.isPaused))
             return;
 
         // 1. Đọc tín hiệu điều khiển từ Bàn phím HOẶC Cần gạt Cảm ứng trên Điện thoại (Virtual Joystick)
@@ -73,9 +82,24 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    void LateUpdate()
+    {
+        // Giữ vòng hào quang Khiên xoay mượt độc lập, không bị lộn nhào theo độ lăn vật lý của bóng
+        if (isShieldActive && shieldAuraVisual != null)
+        {
+            shieldAuraVisual.rotation = Quaternion.Euler(20f, Time.time * 150f, 15f * Mathf.Sin(Time.time * 3f));
+
+            // Co giãn cảnh báo nhẹ khi Khiên còn dưới 1.5 giây
+            float pulse = shieldTimer < 1.5f
+                ? 1.0f + 0.14f * Mathf.Sin(Time.time * 22f)
+                : 1.0f + 0.05f * Mathf.Sin(Time.time * 5f);
+            shieldAuraVisual.localScale = new Vector3(pulse, pulse, pulse);
+        }
+    }
+
     void FixedUpdate()
     {
-        if (GameManager.Instance != null && GameManager.Instance.isGameOver)
+        if (GameManager.Instance != null && (GameManager.Instance.isGameOver || GameManager.Instance.isPaused))
             return;
 
         Vector3 movement = new Vector3(moveHorizontal, 0.0f, moveVertical);
@@ -111,6 +135,10 @@ public class PlayerController : MonoBehaviour
             if (isShieldActive)
             {
                 collision.gameObject.SetActive(false);
+                if (GameManager.Instance != null)
+                {
+                    GameManager.Instance.NotifyObstacleDestroyed();
+                }
             }
             else
             {
@@ -129,9 +157,15 @@ public class PlayerController : MonoBehaviour
         shieldTimer = shieldDuration;
         ApplyPlayerColor(shieldColor);
 
+        if (shieldAuraVisual != null)
+        {
+            shieldAuraVisual.gameObject.SetActive(true);
+            shieldAuraVisual.localScale = Vector3.one;
+        }
+
         if (GameManager.Instance != null)
         {
-            GameManager.Instance.UpdateUI(true, shieldTimer);
+            GameManager.Instance.NotifyShieldActivated(shieldDuration);
         }
     }
 
@@ -140,6 +174,11 @@ public class PlayerController : MonoBehaviour
         isShieldActive = false;
         shieldTimer = 0f;
         ApplyPlayerColor(normalColor);
+
+        if (shieldAuraVisual != null)
+        {
+            shieldAuraVisual.gameObject.SetActive(false);
+        }
 
         if (GameManager.Instance != null)
         {
@@ -156,6 +195,11 @@ public class PlayerController : MonoBehaviour
         rb.velocity = Vector3.zero;
 #endif
         rb.angularVelocity = Vector3.zero;
+
+        if (playerTrail != null)
+        {
+            playerTrail.Clear();
+        }
     }
 
     private void ApplyPlayerColor(Color color)
@@ -167,6 +211,21 @@ public class PlayerController : MonoBehaviour
             {
                 playerRenderer.material.SetColor("_BaseColor", color);
             }
+            if (playerRenderer.material.HasProperty("_EmissionColor"))
+            {
+                playerRenderer.material.EnableKeyword("_EMISSION");
+                playerRenderer.material.SetColor("_EmissionColor", color * 0.45f);
+            }
+        }
+
+        if (playerTrail != null)
+        {
+            Color startCol = color;
+            startCol.a = 0.72f;
+            Color endCol = color;
+            endCol.a = 0.0f;
+            playerTrail.startColor = startCol;
+            playerTrail.endColor = endCol;
         }
     }
 

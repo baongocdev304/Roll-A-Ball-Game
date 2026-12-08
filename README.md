@@ -67,3 +67,4 @@ Người chơi hóa thân thành **Quả cầu Năng lượng (Energy Ball)** v�
 * `My project/Assets/Editor/RollABallSceneBuilder.cs`: Công cụ tự động hóa dựng màn chơi 3D trong Unity.
 * `index.html` & `web-mobile/index.html`: Phiên bản WebGL 3D chạy trực tiếp trên trình duyệt máy tính và điện thoại.
 * `Phan_Tich_Thiet_Ke_Game_RollABall.docx` & `.md`: Báo cáo phân tích và thiết kế đề tài.
+
