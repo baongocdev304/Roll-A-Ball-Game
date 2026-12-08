@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: haviettaigame
+    name: haviettaiunity
     runtime: static
     buildCommand: ""
     staticPublishPath: ./web-mobile
