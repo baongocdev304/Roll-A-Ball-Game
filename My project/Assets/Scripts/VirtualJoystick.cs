@@ -3,8 +3,8 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
 /// <summary>
-/// Cần gạt cảm ứng ảo (Virtual Joystick) hiển thị trên màn hình
-/// giúp điều khiển quả bóng dễ dàng trên Web Điện thoại (Mobile WebGL), Android, iOS và Chuột máy tính.
+/// Cần gạt cảm ứng ảo (Virtual Joystick) cho Điện thoại & Chuột máy tính:
+/// Đàn hồi mượt mà về tâm khi thả tay, hiển thị gọn gàng trong lúc chơi.
 /// </summary>
 public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, IPointerDownHandler
 {
@@ -13,12 +13,10 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, I
     [Header("Tham chiếu Giao diện Joystick")]
     public RectTransform backgroundRect;
     public RectTransform handleRect;
+    public float handleRange = 54f;
 
-    [Header("Biên độ kéo tối đa (pixel)")]
-    public float handleRange = 65f;
-
-    // Giá trị đầu ra từ -1 đến 1 cho trục Ngang (Horizontal) và Dọc (Vertical)
     public Vector2 InputVector { get; private set; } = Vector2.zero;
+    private bool isDragging = false;
 
     void Awake()
     {
@@ -27,8 +25,25 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, I
             backgroundRect = GetComponent<RectTransform>();
     }
 
+    void OnDisable()
+    {
+        isDragging = false;
+        InputVector = Vector2.zero;
+        if (handleRect != null)
+            handleRect.anchoredPosition = Vector2.zero;
+    }
+
+    void Update()
+    {
+        if (!isDragging && handleRect != null && handleRect.anchoredPosition.sqrMagnitude > 0.1f)
+        {
+            handleRect.anchoredPosition = Vector2.Lerp(handleRect.anchoredPosition, Vector2.zero, Time.unscaledDeltaTime * 20f);
+        }
+    }
+
     public void OnPointerDown(PointerEventData eventData)
     {
+        isDragging = true;
         OnDrag(eventData);
     }
 
@@ -36,38 +51,26 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, I
     {
         if (backgroundRect == null || handleRect == null) return;
 
-        Vector2 localPoint;
+        isDragging = true;
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            backgroundRect,
-            eventData.position,
-            eventData.pressEventCamera,
-            out localPoint))
+            backgroundRect, eventData.position, eventData.pressEventCamera, out Vector2 localPoint))
         {
             Vector2 radius = backgroundRect.sizeDelta * 0.5f;
-            InputVector = new Vector2(
-                localPoint.x / radius.x,
-                localPoint.y / radius.y
-            );
+            if (radius.x <= 0.01f || radius.y <= 0.01f) return;
 
-            // Giới hạn độ dài vector trong khoảng [0, 1]
+            InputVector = new Vector2(localPoint.x / radius.x, localPoint.y / radius.y);
             if (InputVector.magnitude > 1.0f)
             {
                 InputVector = InputVector.normalized;
             }
 
-            // Di chuyển núm gạt (handle) theo ngón tay
             handleRect.anchoredPosition = InputVector * handleRange;
         }
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        // Khi thả ngón tay ra, trả núm gạt về tâm
+        isDragging = false;
         InputVector = Vector2.zero;
-        if (handleRect != null)
-        {
-            handleRect.anchoredPosition = Vector2.zero;
-        }
     }
 }
-
